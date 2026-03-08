@@ -8,7 +8,7 @@
   --muted: #6e7681;
   --green: #3fb950;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -439,4 +439,190 @@ header {
   color: var(--accent);
   font-weight: 700;
   letter-spacing: .03em;
+}
+
+/* ── News-to-conflict linking ── */
+.news-conflict-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.news-conflict-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: .6rem;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: rgba(230,57,70,.1);
+  border: 1px solid rgba(230,57,70,.25);
+  color: #ff8a8a;
+  cursor: pointer;
+  transition: background .2s;
+  white-space: nowrap;
+}
+.news-conflict-tag:hover {
+  background: rgba(230,57,70,.25);
+}
+
+/* ── Severity filter ── */
+.severity-filter {
+  display: flex;
+  gap: 5px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.sev-btn {
+  flex: 1;
+  padding: 4px 0;
+  text-align: center;
+  font-size: .65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: .2s;
+}
+.sev-btn:hover { border-color: var(--accent); color: var(--text); }
+.sev-btn.active { border-color: var(--accent); background: rgba(230,57,70,.12); color: var(--accent); }
+
+/* ── Sidebar drag handle ── */
+.sidebar-drag-handle {
+  display: none;
+}
+
+/* ── Tab badges ── */
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  font-size: .55rem;
+  font-weight: 700;
+  border-radius: 8px;
+  background: rgba(230,57,70,.2);
+  color: var(--accent);
+  padding: 0 4px;
+  margin-left: 3px;
+  vertical-align: middle;
+}
+.tab-badge:empty { display: none; }
+
+/* ── Responsive mobile layout ── */
+@media (max-width: 768px) {
+  header {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .header-stats {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    gap: 16px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+  .header-right { gap: 8px; }
+  #last-update { display: none; }
+
+  .ticker-bar { padding: 3px 8px; }
+  .ticker-content { font-size: .65rem; }
+
+  .main {
+    flex-direction: column-reverse;
+  }
+  .sidebar {
+    width: 100%;
+    height: 40vh;
+    min-height: 120px;
+    max-height: 85vh;
+    border-right: none;
+    border-top: 1px solid var(--border);
+    transition: height 0s;
+  }
+  #map {
+    flex: 1;
+    width: 100%;
+  }
+  .map-legend {
+    left: 10px;
+    bottom: calc(40vh + 10px);
+    transition: opacity .3s, visibility .3s;
+  }
+  .map-legend.legend-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .leaflet-control-zoom {
+    margin-top: 10px !important;
+    margin-right: 10px !important;
+  }
+  .leaflet-top.leaflet-right,
+  .leaflet-top.leaflet-left {
+    top: 10px;
+    bottom: auto;
+  }
+
+  /* Drag handle - visible on mobile */
+  .sidebar-drag-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 0 2px;
+    cursor: grab;
+    touch-action: none;
+    flex-shrink: 0;
+  }
+  .sidebar-drag-handle:active { cursor: grabbing; }
+  .drag-bar {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    transition: background .2s;
+  }
+  .sidebar-drag-handle:hover .drag-bar,
+  .sidebar-drag-handle:active .drag-bar {
+    background: var(--accent);
+  }
+
+  /* Tabs - bigger touch targets */
+  .tab {
+    padding: 10px 6px;
+    font-size: .7rem;
+    gap: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tab i { font-size: .75rem; }
+  .tab-label { font-size: .65rem; }
+
+  /* Conflict cards - more compact */
+  .conflict-card { padding: 9px 10px; margin-bottom: 5px; }
+  .cc-name { font-size: .82rem; }
+  .cc-desc { font-size: .7rem; margin-bottom: 4px; }
+  .cc-meta { font-size: .65rem; gap: 8px; }
+
+  /* News items - better spacing */
+  .news-item { padding: 8px 6px; }
+  .news-headline { font-size: .76rem; }
+  .feed-status { padding: 4px 8px; font-size: .6rem; }
+
+  /* Severity filter - wider buttons */
+  .severity-filter { padding: 5px 6px; gap: 4px; }
+  .sev-btn { padding: 5px 0; font-size: .62rem; }
+
+  /* Search */
+  .sidebar-search { padding: 6px; }
+  .sidebar-search input { padding: 8px 10px; font-size: .82rem; }
 }

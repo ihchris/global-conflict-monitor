@@ -69,7 +69,6 @@ const FEEDS = {
 
 const feedStatus = {};
 let allArticles = [];
-let seenUrls = new Set();
 
 function updateFeedStatusUI() {
   const el = document.getElementById("feed-status");
@@ -81,13 +80,30 @@ function updateFeedStatusUI() {
     `<span style="margin-left:auto;font-size:.6rem;color:var(--muted)">${allArticles.length} articles</span>`;
 }
 
+// ── Retry with exponential backoff ──────────────────────────────────────────
+async function fetchWithRetry(fn, maxAttempts = 3) {
+  const delays = [2000, 4000, 8000];
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const isNetwork = e instanceof TypeError;
+      const isServer = e.message && e.message.startsWith("HTTP 5");
+      if ((!isNetwork && !isServer) || attempt >= maxAttempts - 1) throw e;
+      await new Promise(r => setTimeout(r, delays[attempt]));
+    }
+  }
+}
+
 async function fetchGDELT(key, cfg) {
   feedStatus[key] = { name: cfg.name, status: "loading", count: 0 };
   updateFeedStatusUI();
   try {
-    const res = await fetch(cfg.url);
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
+    const data = await fetchWithRetry(async () => {
+      const res = await fetch(cfg.url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    });
     const articles = data.articles || [];
     const mapped = articles.map(a => {
       const parsed = parseGDELTDate(a.seendate);
@@ -113,12 +129,14 @@ async function fetchRSS(key, cfg) {
   feedStatus[key] = { name: cfg.name, status: "loading", count: 0 };
   updateFeedStatusUI();
   try {
-    const res = await fetch(cfg.url);
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
-    if (data.status !== "ok") throw new Error("RSS parse failed");
+    const data = await fetchWithRetry(async () => {
+      const res = await fetch(cfg.url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const json = await res.json();
+      if (json.status !== "ok") throw new Error("RSS parse failed");
+      return json;
+    });
     const items = data.items || [];
-    // Filter for conflict-related keywords
     const conflictWords = /war|conflict|strike|bomb|attack|military|kill|missile|iran|ukraine|gaza|sudan|weapon|soldier|troops|artillery|drone|shell|casualt|dead|fighting|front.?line|offensive|ceasefire|hezbollah|houthi/i;
     const mapped = items
       .filter(it => conflictWords.test(it.title) || conflictWords.test(it.description || ""))
@@ -150,6 +168,26 @@ function deduplicateArticles(articles) {
   });
 }
 
+// ── News-to-conflict linking ────────────────────────────────────────────────
+function findConflictMatches(headline) {
+  const lower = headline.toLowerCase();
+  const matches = [];
+  const seen = new Set();
+  for (const c of CONFLICTS) {
+    if (seen.has(c.id)) continue;
+    const terms = [
+      ...c.name.split(/[\s–—/,]+/),
+      ...c.country.split(/[\s/,]+/),
+      ...c.tags
+    ].filter(w => w.length > 3).map(w => w.toLowerCase());
+    if (terms.some(t => lower.includes(t))) {
+      seen.add(c.id);
+      matches.push({ id: c.id, name: c.name, flag: c.flag });
+    }
+  }
+  return matches;
+}
+
 function renderNewsItems(articles) {
   const el = document.getElementById("news-list");
   if (articles.length === 0) {
@@ -163,6 +201,11 @@ function renderNewsItems(articles) {
   el.innerHTML = articles.map((a, i) => {
     const relTime = formatTimeAgo(a.time);
     const safeUrl = a.url.replace(/'/g, "\\'");
+    const conflictLinks = findConflictMatches(a.headline);
+    const linksHtml = conflictLinks.length > 0
+      ? `<div class="news-conflict-links">${conflictLinks.map(m =>
+          `<span class="news-conflict-tag" onclick="event.stopPropagation();focusConflict(${m.id})">${m.flag} ${m.name}</span>`
+        ).join("")}</div>` : "";
     return `
     <div class="news-item ${i < (articles.length - oldCount) && oldCount > 0 ? 'news-new' : ''}" onclick="window.open('${safeUrl}','_blank')">
       <div class="news-time"><i class="fas fa-clock" style="margin-right:3px"></i>${relTime} <span style="opacity:.5;margin-left:4px">${a.timeStr}</span></div>
@@ -171,6 +214,7 @@ function renderNewsItems(articles) {
         <i class="fas fa-newspaper" style="margin-right:3px"></i>${a.source}
         <span class="news-src-tag">${a.feedName}</span>
       </div>
+      ${linksHtml}
     </div>`;
   }).join("") +
     `<div style="padding:10px;font-size:.68rem;color:var(--muted);text-align:center">
@@ -185,7 +229,57 @@ function updateTicker(articles) {
   el.textContent = top.map(a => a.headline).join("  ///  ");
 }
 
+// ── LocalStorage news cache ────────────────────────────────────────────────
+const NEWS_CACHE_KEY = "gcm_news_cache";
+const NEWS_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
+
+function saveNewsCache(articles) {
+  try {
+    const payload = {
+      ts: Date.now(),
+      articles: articles.map(a => ({
+        time: a.time.toISOString(),
+        timeStr: a.timeStr,
+        headline: a.headline,
+        source: a.source,
+        url: a.url,
+        feedKey: a.feedKey,
+        feedName: a.feedName
+      }))
+    };
+    localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(payload));
+  } catch (e) { /* private browsing or quota exceeded */ }
+}
+
+function loadNewsCache() {
+  try {
+    const raw = localStorage.getItem(NEWS_CACHE_KEY);
+    if (!raw) return null;
+    const payload = JSON.parse(raw);
+    if (Date.now() - payload.ts > NEWS_CACHE_TTL) {
+      localStorage.removeItem(NEWS_CACHE_KEY);
+      return null;
+    }
+    return payload.articles.map(a => ({
+      ...a,
+      time: new Date(a.time)
+    }));
+  } catch (e) {
+    return null;
+  }
+}
+
 async function loadAllNews() {
+  // On first load, show cached articles immediately
+  if (allArticles.length === 0) {
+    const cached = loadNewsCache();
+    if (cached && cached.length > 0) {
+      allArticles = cached;
+      renderNewsItems(allArticles);
+      updateTicker(allArticles);
+    }
+  }
+
   // Launch all feeds in parallel
   const promises = Object.entries(FEEDS).map(([key, cfg]) => {
     if (cfg.type === "gdelt") return fetchGDELT(key, cfg);
@@ -206,4 +300,5 @@ async function loadAllNews() {
   updateFeedStatusUI();
   renderNewsItems(allArticles);
   updateTicker(allArticles);
+  saveNewsCache(allArticles);
 }

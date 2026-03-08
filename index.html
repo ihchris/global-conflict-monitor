@@ -49,16 +49,23 @@
 <div class="main">
   <!-- Sidebar -->
   <div class="sidebar">
+    <div class="sidebar-drag-handle"><div class="drag-bar"></div></div>
     <div class="sidebar-tabs">
-      <div class="tab active" data-tab="conflicts">Conflicts</div>
-      <div class="tab" data-tab="news">News Feed</div>
-      <div class="tab" data-tab="stats">Statistics</div>
+      <div class="tab active" data-tab="conflicts"><i class="fas fa-crosshairs"></i> <span class="tab-label">Conflicts</span> <span class="tab-badge" id="badge-conflicts"></span></div>
+      <div class="tab" data-tab="news"><i class="fas fa-rss"></i> <span class="tab-label">News</span> <span class="tab-badge" id="badge-news"></span></div>
+      <div class="tab" data-tab="stats"><i class="fas fa-chart-bar"></i> <span class="tab-label">Stats</span></div>
     </div>
 
     <!-- Conflicts tab -->
     <div class="tab-panel active" id="tab-conflicts">
       <div class="sidebar-search">
         <input type="text" id="search-input" placeholder="Search conflicts…" />
+      </div>
+      <div class="severity-filter">
+        <button class="sev-btn active" data-sev="all">All</button>
+        <button class="sev-btn" data-sev="critical">Critical</button>
+        <button class="sev-btn" data-sev="high">High</button>
+        <button class="sev-btn" data-sev="medium">Medium</button>
       </div>
       <div class="conflict-list" id="conflict-list"></div>
     </div>

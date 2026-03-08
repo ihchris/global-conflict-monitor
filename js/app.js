@@ -19,26 +19,168 @@ function renderConflicts(list) {
   }).join("");
 }
 
-// ── Search ──────────────────────────────────────────────────────────────────
-document.getElementById("search-input").addEventListener("input", function() {
-  const q = this.value.toLowerCase();
-  const filtered = CONFLICTS.filter(c =>
-    c.name.toLowerCase().includes(q) ||
-    c.country.toLowerCase().includes(q) ||
-    c.type.toLowerCase().includes(q)
-  );
+// ── Severity filter + search ────────────────────────────────────────────────
+let activeSeverity = "all";
+
+function applyFilters() {
+  const q = document.getElementById("search-input").value.toLowerCase();
+  const filtered = CONFLICTS.filter(c => {
+    const matchSearch = !q || c.name.toLowerCase().includes(q) ||
+      c.country.toLowerCase().includes(q) || c.type.toLowerCase().includes(q);
+    const matchSev = activeSeverity === "all" || c.severity === activeSeverity;
+    return matchSearch && matchSev;
+  });
   renderConflicts(filtered);
+  // Toggle map markers
+  const visibleIds = new Set(filtered.map(c => c.id));
+  CONFLICTS.forEach(c => {
+    if (visibleIds.has(c.id)) {
+      if (!map.hasLayer(markers[c.id])) markers[c.id].addTo(map);
+    } else {
+      if (map.hasLayer(markers[c.id])) map.removeLayer(markers[c.id]);
+    }
+  });
+}
+
+document.getElementById("search-input").addEventListener("input", applyFilters);
+
+document.querySelectorAll(".sev-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".sev-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeSeverity = btn.dataset.sev;
+    applyFilters();
+  });
 });
 
 // ── Tabs ────────────────────────────────────────────────────────────────────
+const tabOrder = ["conflicts", "news", "stats"];
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  const tab = document.querySelector(`.tab[data-tab="${name}"]`);
+  if (tab) tab.classList.add("active");
+  document.getElementById("tab-" + name)?.classList.add("active");
+}
+
 document.querySelectorAll(".tab").forEach(tab => {
-  tab.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-    tab.classList.add("active");
-    document.getElementById("tab-" + tab.dataset.tab).classList.add("active");
-  });
+  tab.addEventListener("click", () => switchTab(tab.dataset.tab));
 });
+
+// ── Swipe between tabs (mobile) ────────────────────────────────────────────
+(function() {
+  const sidebar = document.querySelector(".sidebar");
+  let touchStartX = 0, touchStartY = 0;
+
+  sidebar.addEventListener("touchstart", e => {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  sidebar.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return; // too short or vertical
+    const activeTab = document.querySelector(".tab.active");
+    if (!activeTab) return;
+    const currentIdx = tabOrder.indexOf(activeTab.dataset.tab);
+    if (currentIdx === -1) return;
+    const nextIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1; // swipe left = next
+    if (nextIdx >= 0 && nextIdx < tabOrder.length) {
+      switchTab(tabOrder[nextIdx]);
+    }
+  }, { passive: true });
+})();
+
+// ── Drag handle (mobile sidebar resize) ────────────────────────────────────
+(function() {
+  const handle = document.querySelector(".sidebar-drag-handle");
+  const sidebar = document.querySelector(".sidebar");
+  if (!handle || !sidebar) return;
+  let dragging = false, startY = 0, startH = 0;
+
+  function onStart(y) {
+    dragging = true;
+    startY = y;
+    startH = sidebar.offsetHeight;
+    document.body.style.userSelect = "none";
+  }
+  function onMove(y) {
+    if (!dragging) return;
+    const delta = startY - y; // drag up = expand
+    const newH = Math.min(Math.max(startH + delta, 120), window.innerHeight * 0.85);
+    sidebar.style.height = newH + "px";
+    map.invalidateSize();
+  }
+  function onEnd() {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.userSelect = "";
+    map.invalidateSize();
+  }
+
+  handle.addEventListener("touchstart", e => onStart(e.touches[0].clientY), { passive: true });
+  document.addEventListener("touchmove", e => onMove(e.touches[0].clientY), { passive: true });
+  document.addEventListener("touchend", onEnd);
+
+  handle.addEventListener("mousedown", e => { e.preventDefault(); onStart(e.clientY); });
+  document.addEventListener("mousemove", e => onMove(e.clientY));
+  document.addEventListener("mouseup", onEnd);
+})();
+
+// ── Auto-expand sidebar on content scroll (mobile) ──────────────────────────
+(function() {
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar) return;
+  const legend = document.querySelector(".map-legend");
+  let autoExpanded = false;
+  let userTouching = false;
+  let touchTimer = null;
+
+  sidebar.addEventListener("touchstart", () => {
+    userTouching = true;
+    clearTimeout(touchTimer);
+  }, { passive: true });
+  sidebar.addEventListener("touchend", () => {
+    touchTimer = setTimeout(() => { userTouching = false; }, 400);
+  }, { passive: true });
+
+  function defaultH() { return window.innerHeight * 0.4; }
+  function expandedH() { return window.innerHeight * 0.65; }
+
+  function setSidebarHeight(h) {
+    sidebar.style.transition = "height 0.3s ease";
+    sidebar.style.height = h + "px";
+    if (legend) legend.style.bottom = (h + 10) + "px";
+    setTimeout(() => {
+      sidebar.style.transition = "";
+      map.invalidateSize();
+    }, 310);
+  }
+
+  sidebar.querySelectorAll(".conflict-list, .news-list, .stats-content").forEach(el => {
+    el.addEventListener("scroll", () => {
+      if (window.innerWidth > 768) return;
+      if (!userTouching) return;
+      if (el.scrollTop > 20 && !autoExpanded) {
+        autoExpanded = true;
+        setSidebarHeight(expandedH());
+      } else if (el.scrollTop <= 5 && autoExpanded) {
+        autoExpanded = false;
+        setSidebarHeight(defaultH());
+      }
+    }, { passive: true });
+  });
+})();
+
+// ── Tab badge updates ──────────────────────────────────────────────────────
+function updateTabBadges() {
+  const conflictBadge = document.getElementById("badge-conflicts");
+  const newsBadge = document.getElementById("badge-news");
+  if (conflictBadge) conflictBadge.textContent = CONFLICTS.length;
+  if (newsBadge) newsBadge.textContent = allArticles.length || "";
+}
 
 // ── Stats ────────────────────────────────────────────────────────────────────
 function renderStats() {
@@ -114,11 +256,12 @@ function updateTimestamp() {
 renderConflicts(CONFLICTS);
 renderStats();
 updateHeaderStats();
-loadAllNews();
+updateTabBadges();
+loadAllNews().then(updateTabBadges);
 updateTimestamp();
 
 document.getElementById("refresh-btn").addEventListener("click", () => {
-  loadAllNews();
+  loadAllNews().then(updateTabBadges);
   updateTimestamp();
   const icon = document.querySelector("#refresh-btn i");
   icon.style.transform = "rotate(360deg)";
@@ -127,4 +270,4 @@ document.getElementById("refresh-btn").addEventListener("click", () => {
 });
 
 // Auto-refresh every 90 seconds
-setInterval(() => { loadAllNews(); updateTimestamp(); }, 90 * 1000);
+setInterval(() => { loadAllNews().then(updateTabBadges); updateTimestamp(); }, 90 * 1000);

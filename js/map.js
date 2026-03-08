@@ -99,7 +99,9 @@ CONFLICTS.forEach(c => {
 function highlightCard(id) {
   document.querySelectorAll(".conflict-card").forEach(el => el.classList.remove("active-card"));
   const card = document.getElementById(`card-${id}`);
-  if (card) { card.classList.add("active-card"); card.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+  if (!card) return;
+  card.classList.add("active-card");
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function focusConflict(id) {
@@ -109,3 +111,30 @@ function focusConflict(id) {
   markers[id].openPopup();
   highlightCard(id);
 }
+
+// ── Legend auto-hide on mobile map interaction ──────────────────────────────
+(function() {
+  const legend = document.querySelector(".map-legend");
+  if (!legend) return;
+  let showTimer = null;
+  let popupOpen = false;
+
+  function hideLegend() {
+    if (window.innerWidth > 768) return;
+    clearTimeout(showTimer);
+    legend.classList.add("legend-hidden");
+  }
+
+  function scheduleLegendShow() {
+    if (window.innerWidth > 768 || popupOpen) return;
+    clearTimeout(showTimer);
+    showTimer = setTimeout(() => legend.classList.remove("legend-hidden"), 2000);
+  }
+
+  map.on("movestart", hideLegend);
+  map.on("zoomstart", hideLegend);
+  map.on("popupopen", function() { popupOpen = true; hideLegend(); });
+  map.on("moveend", scheduleLegendShow);
+  map.on("zoomend", scheduleLegendShow);
+  map.on("popupclose", function() { popupOpen = false; scheduleLegendShow(); });
+})();
