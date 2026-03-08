@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Global Conflict Monitor</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    GLOBAL CONFLICT MONITOR
+    <span class="live-badge">LIVE</span>
+  </div>
+  <div class="header-stats">
+    <div class="hstat">
+      <div class="hstat-val" id="h-active">—</div>
+      <div class="hstat-lbl">Active Conflicts</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val" id="h-countries">—</div>
+      <div class="hstat-lbl">Countries Affected</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val" id="h-critical">—</div>
+      <div class="hstat-lbl">Critical Zones</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div id="live-clock"></div>
+    <div id="last-update">Updating…</div>
+    <button id="refresh-btn"><i class="fas fa-sync-alt"></i> Refresh</button>
+  </div>
+</header>
+
+<!-- Breaking news ticker -->
+<div class="ticker-bar">
+  <span class="ticker-label">BREAKING</span>
+  <div class="ticker-scroll">
+    <div class="ticker-content" id="ticker-content">Loading live headlines…</div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <div class="tab active" data-tab="conflicts">Conflicts</div>
+      <div class="tab" data-tab="news">News Feed</div>
+      <div class="tab" data-tab="stats">Statistics</div>
+    </div>
+
+    <!-- Conflicts tab -->
+    <div class="tab-panel active" id="tab-conflicts">
+      <div class="sidebar-search">
+        <input type="text" id="search-input" placeholder="Search conflicts…" />
+      </div>
+      <div class="conflict-list" id="conflict-list"></div>
+    </div>
+
+    <!-- News tab -->
+    <div class="tab-panel" id="tab-news">
+      <div class="feed-status" id="feed-status">
+        <span style="color:var(--muted);margin-right:2px">Sources:</span>
+      </div>
+      <div class="news-list" id="news-list">
+        <div class="news-loading"><div class="spinner"></div> Connecting to live feeds…</div>
+      </div>
+    </div>
+
+    <!-- Stats tab -->
+    <div class="tab-panel" id="tab-stats">
+      <div class="stats-content" id="stats-content"></div>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <div id="map"></div>
+</div>
+
+<!-- Legend -->
+<div class="map-legend">
+  <div class="legend-title">Severity</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e63946;box-shadow:0 0 6px #e63946"></div> Critical</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff6b35;box-shadow:0 0 6px #ff6b35"></div> High</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e6c000;box-shadow:0 0 6px #e6c000"></div> Medium</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/data.js"></script>
+<script src="js/map.js"></script>
+<script src="js/news.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
