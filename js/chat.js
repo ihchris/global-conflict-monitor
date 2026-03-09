@@ -68,10 +68,6 @@
   function connect() {
     if (typeof window.io !== "function") {
       setStatus("offline");
-      const err = document.createElement("div");
-      err.className = "chat-empty";
-      err.textContent = "Chat unavailable — please open via the server (npm start).";
-      messagesEl.appendChild(err);
       return;
     }
     // socket.io client is loaded from CDN (see index.html)
