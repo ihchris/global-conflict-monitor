@@ -98,10 +98,41 @@
   <div class="legend-item"><div class="legend-dot" style="background:#e6c000;box-shadow:0 0 6px #e6c000"></div> Medium</div>
 </div>
 
+<!-- ── Real-time Chat ── -->
+<!-- Floating toggle button -->
+<button id="chat-toggle-btn" aria-label="Open global chat" aria-expanded="false">
+  <i class="fas fa-comments"></i>
+  <span id="chat-badge" class="chat-badge" style="display:none"></span>
+</button>
+
+<!-- Chat panel -->
+<div id="chat-panel" role="dialog" aria-label="Global chat">
+  <div class="chat-header">
+    <div class="chat-header-left">
+      <span class="chat-status-dot" id="chat-status-dot"></span>
+      <span class="chat-title"><i class="fas fa-globe"></i> Global Chat</span>
+    </div>
+    <div class="chat-header-right">
+      <span id="chat-online-count" class="chat-online">— online</span>
+      <button id="chat-close-btn" aria-label="Close chat"><i class="fas fa-times"></i></button>
+    </div>
+  </div>
+  <div id="chat-messages" class="chat-messages"></div>
+  <div class="chat-footer">
+    <input id="chat-name" class="chat-name-input" type="text" placeholder="Your name" maxlength="30" autocomplete="nickname" />
+    <div class="chat-input-row">
+      <input id="chat-input" class="chat-text-input" type="text" placeholder="Message the world…" maxlength="500" autocomplete="off" />
+      <button id="chat-send-btn" aria-label="Send message"><i class="fas fa-paper-plane"></i></button>
+    </div>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/socket.io/socket.io.js"></script>
 <script src="js/data.js"></script>
 <script src="js/map.js"></script>
 <script src="js/news.js"></script>
 <script src="js/app.js"></script>
+<script src="js/chat.js"></script>
 </body>
 </html>
